@@ -388,3 +388,34 @@ def retirar_resenia(
 
     return {"mensaje": "Reseña retirada"}
 
+
+@app.get("/conductores/{id_conductor}/evolucion")
+def evolucion_conductor(id_conductor: int, anio: int = Query(ge=1, le=9999)):
+    pipeline = [
+        {"$match": {
+            "id_conductor": id_conductor,
+            "estado": {"$in": ["publicada", "destacada"]}
+        }},
+        {"$set": {
+            "mes": {"$dateToString": {
+                "format": "%Y-%m",
+                "date": "$fecha_creacion",
+                "timezone": "America/Bogota"
+            }}
+        }},
+        {"$match": {"mes": {"$gte": f"{anio:04d}-01", "$lte": f"{anio:04d}-12"}}},
+        {"$group": {
+            "_id": "$mes",
+            "promedio": {"$avg": "$calificacion"},
+            "total_resenias": {"$sum": 1}
+        }},
+        {"$sort": {"_id": 1}},
+        {"$project": {
+            "_id": 0,
+            "mes": "$_id",
+            "promedio": {"$round": ["$promedio", 2]},
+            "total_resenias": 1
+        }}
+    ]
+
+    return list(db["resenias"].aggregate(pipeline))
