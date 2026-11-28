@@ -1,7 +1,8 @@
 from fastapi import FastAPI, HTTPException, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pymongo import MongoClient
-from datetime import datetime
+from datetime import datetime, timezone
+from secrets import compare_digest
 import os
 
 app = FastAPI()
@@ -16,7 +17,13 @@ app.add_middleware(
 
 client = MongoClient(os.environ["MONGO_URI"])
 db = client["wheels_alpes"]
-
+class NuevaResenia(BaseModel):
+    id_viaje: int = Field(gt=0)
+    id_pasajero: int = Field(gt=0)
+    id_conductor: int = Field(gt=0)
+    nombre_pasajero: str
+    calificacion: int = Field(ge=1, le=5)
+    comentario: str
 
 @app.get("/conductores/{id_conductor}/resenias")
 def consultar_resenias(
@@ -54,3 +61,34 @@ def consultar_resenias(
 
     response.headers["X-Hay-Siguiente"] = "si" if len(resenias) > cantidad else "no"
     return resenias[:cantidad]
+
+@app.post("/resenias", status_code=201)
+def publicar_resenia(datos: NuevaResenia, x_api_key: str = Header(default="")):
+    clave = os.environ["APEX_API_KEY"]
+
+    if not x_api_key or not compare_digest(x_api_key.encode(), clave.encode()):
+        raise HTTPException(403, "Solicitud no autorizada")
+
+    comentario = datos.comentario.strip()
+    nombre = datos.nombre_pasajero.strip()
+
+    if not comentario or not nombre:
+        raise HTTPException(422, "El comentario y el nombre son obligatorios")
+
+    resenia = {
+        "id_viaje": datos.id_viaje,
+        "id_pasajero": datos.id_pasajero,
+        "id_conductor": datos.id_conductor,
+        "nombre_pasajero": nombre,
+        "calificacion": datos.calificacion,
+        "comentario": comentario,
+        "fecha_creacion": datetime.now(timezone.utc),
+        "estado": "publicada"
+    }
+
+    try:
+        db["resenias"].insert_one(resenia)
+    except DuplicateKeyError:
+        raise HTTPException(409, "Ya publicaste una reseña para este viaje")
+
+    return {"mensaje": "Reseña publicada"}
