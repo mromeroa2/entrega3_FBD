@@ -318,3 +318,43 @@ def consultar_respuesta(
 
     respuesta = resenia.get("respuesta") or {}
     return {"texto": respuesta.get("texto", "")}
+
+class RespuestaConductor(BaseModel):
+    texto: str
+
+
+@app.put("/conductores/{id_conductor}/viajes/{id_viaje}/pasajeros/{id_pasajero}/respuesta")
+def guardar_respuesta(
+    id_conductor: int,
+    id_viaje: int,
+    id_pasajero: int,
+    datos: RespuestaConductor,
+    x_api_key: str = Header(default="")
+):
+    clave = os.environ["APEX_API_KEY"]
+    if not x_api_key or not compare_digest(x_api_key.encode(), clave.encode()):
+        raise HTTPException(403, "Solicitud no autorizada")
+
+    texto = datos.texto.strip()
+    if not texto:
+        raise HTTPException(422, "Escribe una respuesta")
+
+    filtro = {
+        "id_conductor": id_conductor,
+        "id_viaje": id_viaje,
+        "id_pasajero": id_pasajero,
+        "estado": {"$in": ["publicada", "destacada"]}
+    }
+
+    respuesta = {
+        "texto": {"$literal": texto},
+        "fecha_respuesta": {"$ifNull": ["$respuesta.fecha_respuesta", "$$NOW"]},
+        "fecha_edicion": {"$cond": ["$respuesta.fecha_respuesta", "$$NOW", None]}
+    }
+
+    resultado = db["resenias"].update_one(filtro, [{"$set": {"respuesta": respuesta}}])
+
+    if resultado.matched_count == 0:
+        raise HTTPException(404, "La reseña ya no está disponible para responder")
+
+    return {"mensaje": "Respuesta guardada"}
