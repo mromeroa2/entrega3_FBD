@@ -3,7 +3,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from pymongo import MongoClient
 from pydantic import BaseModel, Field
 from pymongo.errors import DuplicateKeyError
-from datetime import datetime, timezone
+from datetime import datetime, timezone, date, time, timedelta
+from zoneinfo import ZoneInfo
 from secrets import compare_digest
 import os
 
@@ -419,3 +420,52 @@ def evolucion_conductor(id_conductor: int, anio: int = Query(ge=1, le=9999)):
     ]
 
     return list(db["resenias"].aggregate(pipeline))
+
+
+@app.get("/pasajeros/{id_pasajero}/reputacion")
+def reputacion_pasajero(
+    id_pasajero: int,
+    desde: date | None = None,
+    hasta: date | None = None,
+    x_api_key: str = Header(default="")
+):
+    clave = os.environ["APEX_API_KEY"]
+    if not x_api_key or not compare_digest(x_api_key.encode(), clave.encode()):
+        raise HTTPException(403, "Solicitud no autorizada")
+
+    if desde and hasta and desde > hasta:
+        raise HTTPException(422, "La fecha Desde debe ser anterior o igual a Hasta")
+
+    zona = ZoneInfo("America/Bogota")
+    filtro = {"id_pasajero": id_pasajero}
+    fechas = {}
+
+    if desde:
+        fechas["$gte"] = datetime.combine(desde, time.min, tzinfo=zona)
+    if hasta and hasta < date.max:
+        dia_siguiente = hasta + timedelta(days=1)
+        fechas["$lt"] = datetime.combine(dia_siguiente, time.min, tzinfo=zona)
+    if fechas:
+        filtro["fecha_creacion"] = fechas
+
+    resumen = next(db["resenias"].aggregate([
+        {"$match": filtro},
+        {"$group": {
+            "_id": None,
+            "escritas": {"$sum": 1},
+            "promedio_otorgado": {"$avg": "$calificacion"},
+            "con_respuesta": {"$sum": {"$cond": ["$respuesta.texto", 1, 0]}}
+        }}
+    ]), {})
+
+    recibido = next(db["calificaciones"].aggregate([
+        {"$match": filtro},
+        {"$group": {"_id": None, "promedio": {"$avg": "$puntuacion"}}}
+    ]), {})
+
+    return {
+        "resenias_escritas": resumen.get("escritas", 0),
+        "promedio_otorgado": resumen.get("promedio_otorgado"),
+        "resenias_con_respuesta": resumen.get("con_respuesta", 0),
+        "promedio_recibido": recibido.get("promedio")
+    }
