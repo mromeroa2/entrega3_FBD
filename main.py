@@ -258,3 +258,38 @@ def calificaciones_del_pasajero(id_pasajero: int, pagina: int = Query(default=1,
     resultados = list(consulta.skip((pagina - 1) * 10).limit(11))
 
     return {"calificaciones": resultados[:10], "hay_siguiente": len(resultados) > 10}
+
+@app.get("/conductores/{id_conductor}/historial")
+def historial_conductor(
+    id_conductor: int,
+    orden: str = "fecha",
+    pagina: int = Query(default=1, ge=1),
+    x_api_key: str = Header(default="")
+):
+    clave = os.environ["APEX_API_KEY"]
+    if not x_api_key or not compare_digest(x_api_key.encode(), clave.encode()):
+        raise HTTPException(403, "Solicitud no autorizada")
+
+    if orden == "fecha":
+        criterio = [("fecha_creacion", -1), ("_id", -1)]
+    elif orden == "calificacion":
+        criterio = [("calificacion", -1), ("fecha_creacion", -1), ("_id", -1)]
+    else:
+        raise HTTPException(422, "El orden debe ser fecha o calificacion")
+
+    campos = {
+        "_id": 0,
+        "id_viaje": 1,
+        "id_pasajero": 1,
+        "nombre_pasajero": 1,
+        "fecha_creacion": 1,
+        "calificacion": 1,
+        "comentario": 1,
+        "estado": 1,
+        "respuesta": 1
+    }
+
+    consulta = db["resenias"].find({"id_conductor": id_conductor}, campos)
+    resultados = list(consulta.sort(criterio).skip((pagina - 1) * 10).limit(11))
+
+    return {"resenias": resultados[:10], "hay_siguiente": len(resultados) > 10}
