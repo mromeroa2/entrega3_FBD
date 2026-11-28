@@ -243,3 +243,18 @@ def calificar_pasajero(datos: NuevaCalificacion, x_api_key: str = Header(default
         raise HTTPException(409, "Ya calificaste a este pasajero en este viaje")
 
     return {"mensaje": "Calificación guardada"}
+
+@app.get("/pasajeros/{id_pasajero}/calificaciones")
+def calificaciones_del_pasajero(id_pasajero: int, pagina: int = Query(default=1, ge=1)):
+    campos = {
+        "_id": 0,
+        "puntuacion": 1,
+        "fecha_creacion": 1,
+        "comentario": 1
+    }
+
+    consulta = db["calificaciones"].find({"id_pasajero": id_pasajero}, campos)
+    consulta = consulta.sort([("fecha_creacion", -1), ("_id", -1)])
+    resultados = list(consulta.skip((pagina - 1) * 10).limit(11))
+
+    return {"calificaciones": resultados[:10], "hay_siguiente": len(resultados) > 10}
