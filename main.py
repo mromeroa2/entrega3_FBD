@@ -138,6 +138,44 @@ def historial_pasajero(
         "respuesta": 1
     }
 
+    class EdicionResenia(BaseModel):
+    calificacion: int = Field(ge=1, le=5)
+    comentario: str
+
+
+@app.put("/pasajeros/{id_pasajero}/resenias/{id_viaje}")
+def editar_resenia(
+    id_pasajero: int,
+    id_viaje: int,
+    datos: EdicionResenia,
+    x_api_key: str = Header(default="")
+):
+    clave = os.environ["APEX_API_KEY"]
+
+    if not x_api_key or not compare_digest(x_api_key.encode(), clave.encode()):
+        raise HTTPException(403, "Solicitud no autorizada")
+
+    comentario = datos.comentario.strip()
+    if not comentario:
+        raise HTTPException(422, "El comentario es obligatorio")
+
+    filtro = {
+        "id_pasajero": id_pasajero,
+        "id_viaje": id_viaje,
+        "estado": {"$in": ["publicada", "destacada"]}
+    }
+    cambios = {
+        "calificacion": datos.calificacion,
+        "comentario": comentario,
+        "fecha_edicion": datetime.now(timezone.utc)
+    }
+
+    resultado = db["resenias"].update_one(filtro, {"$set": cambios})
+
+    if resultado.matched_count == 0:
+        raise HTTPException(404, "La reseña ya no está disponible para editar")
+
+    return {"mensaje": "Reseña actualizada"}
     resenias = db["resenias"].find({"id_pasajero": id_pasajero}, campos)
     resenias = resenias.sort([("fecha_creacion", -1), ("_id", -1)])
     resultados = list(resenias.skip((pagina - 1) * 10).limit(11))
