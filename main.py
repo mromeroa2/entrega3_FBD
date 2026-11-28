@@ -293,3 +293,28 @@ def historial_conductor(
     resultados = list(consulta.sort(criterio).skip((pagina - 1) * 10).limit(11))
 
     return {"resenias": resultados[:10], "hay_siguiente": len(resultados) > 10}
+
+@app.get("/conductores/{id_conductor}/viajes/{id_viaje}/pasajeros/{id_pasajero}/respuesta")
+def consultar_respuesta(
+    id_conductor: int,
+    id_viaje: int,
+    id_pasajero: int,
+    x_api_key: str = Header(default="")
+):
+    clave = os.environ["APEX_API_KEY"]
+    if not x_api_key or not compare_digest(x_api_key.encode(), clave.encode()):
+        raise HTTPException(403, "Solicitud no autorizada")
+
+    filtro = {
+        "id_conductor": id_conductor,
+        "id_viaje": id_viaje,
+        "id_pasajero": id_pasajero,
+        "estado": {"$in": ["publicada", "destacada"]}
+    }
+
+    resenia = db["resenias"].find_one(filtro, {"_id": 0, "respuesta": 1})
+    if resenia is None:
+        raise HTTPException(404, "La reseña no está disponible para responder")
+
+    respuesta = resenia.get("respuesta") or {}
+    return {"texto": respuesta.get("texto", "")}
