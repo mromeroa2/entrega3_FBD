@@ -209,3 +209,37 @@ def eliminar_resenia(
         raise HTTPException(404, "La reseña no existe o ya fue eliminada")
 
     return {"mensaje": "Reseña eliminada"}
+
+class NuevaCalificacion(BaseModel):
+    id_viaje: int = Field(gt=0)
+    id_conductor: int = Field(gt=0)
+    id_pasajero: int = Field(gt=0)
+    puntuacion: int = Field(ge=1, le=5)
+    comentario: str = ""
+
+
+@app.post("/calificaciones", status_code=201)
+def calificar_pasajero(datos: NuevaCalificacion, x_api_key: str = Header(default="")):
+    clave = os.environ["APEX_API_KEY"]
+
+    if not x_api_key or not compare_digest(x_api_key.encode(), clave.encode()):
+        raise HTTPException(403, "Solicitud no autorizada")
+
+    calificacion = {
+        "id_viaje": datos.id_viaje,
+        "id_conductor": datos.id_conductor,
+        "id_pasajero": datos.id_pasajero,
+        "puntuacion": datos.puntuacion,
+        "fecha_creacion": datetime.now(timezone.utc)
+    }
+
+    comentario = datos.comentario.strip()
+    if comentario:
+        calificacion["comentario"] = comentario
+
+    try:
+        db["calificaciones"].insert_one(calificacion)
+    except DuplicateKeyError:
+        raise HTTPException(409, "Ya calificaste a este pasajero en este viaje")
+
+    return {"mensaje": "Calificación guardada"}
