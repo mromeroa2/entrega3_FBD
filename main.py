@@ -527,3 +527,30 @@ def calcular_reputacion_conductor(filtro):
         "promedio_general": datos["promedio"][0]["valor"] if datos["promedio"] else None,
         "evolucion": datos["evolucion"]
     }
+
+@app.get("/conductores/{id_conductor}/reputacion")
+def reputacion_conductor(
+    id_conductor: int,
+    desde: date | None = None,
+    hasta: date | None = None,
+    x_api_key: str = Header(default="")
+):
+    clave = os.environ["APEX_API_KEY"]
+    if not x_api_key or not compare_digest(x_api_key.encode(), clave.encode()):
+        raise HTTPException(403, "Solicitud no autorizada")
+
+    if desde and hasta and desde > hasta:
+        raise HTTPException(422, "Desde debe ser anterior o igual a Hasta")
+
+    zona = ZoneInfo("America/Bogota")
+    filtro = {"id_conductor": id_conductor}
+    fechas = {}
+
+    if desde:
+        fechas["$gte"] = datetime.combine(desde, time.min, tzinfo=zona)
+    if hasta and hasta < date.max:
+        fechas["$lt"] = datetime.combine(hasta + timedelta(days=1), time.min, tzinfo=zona)
+    if fechas:
+        filtro["fecha_creacion"] = fechas
+
+    return calcular_reputacion_conductor(filtro)
