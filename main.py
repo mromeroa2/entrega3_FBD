@@ -1,4 +1,4 @@
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pymongo import MongoClient
 from datetime import datetime
@@ -10,7 +10,8 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
     allow_methods=["GET"],
-    allow_headers=["*"]
+    allow_headers=["*"],
+    expose_headers=["X-Hay-Siguiente"]
 )
 
 client = MongoClient(os.environ["MONGO_URI"])
@@ -20,6 +21,7 @@ db = client["wheels_alpes"]
 @app.get("/conductores/{id_conductor}/resenias")
 def consultar_resenias(
     id_conductor: int,
+    response: Response,
     orden: str = "fecha",
     pagina: int = Query(default=1, ge=1)
 ):
@@ -47,7 +49,8 @@ def consultar_resenias(
     cantidad = 10
     inicio_pagina = (pagina - 1) * cantidad
 
-    resenias = db["resenias"].find(filtro, campos)
-    resenias = resenias.sort(ordenamiento).skip(inicio_pagina).limit(cantidad)
+    consulta = db["resenias"].find(filtro, campos).sort(ordenamiento)
+    resenias = list(consulta.skip(inicio_pagina).limit(cantidad + 1))
 
-    return list(resenias)
+    response.headers["X-Hay-Siguiente"] = "si" if len(resenias) > cantidad else "no"
+    return resenias[:cantidad]
