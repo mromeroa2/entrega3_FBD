@@ -1,6 +1,8 @@
-from fastapi import FastAPI, HTTPException, Query, Response
+from fastapi import FastAPI, HTTPException, Query, Response, Header
 from fastapi.middleware.cors import CORSMiddleware
 from pymongo import MongoClient
+from pydantic import BaseModel, Field
+from pymongo.errors import DuplicateKeyError
 from datetime import datetime, timezone
 from secrets import compare_digest
 import os
