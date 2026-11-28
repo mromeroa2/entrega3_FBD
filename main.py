@@ -138,7 +138,7 @@ def historial_pasajero(
         "respuesta": 1
     }
 
-    class EdicionResenia(BaseModel):
+class EdicionResenia(BaseModel):
     calificacion: int = Field(ge=1, le=5)
     comentario: str
 
