@@ -554,3 +554,38 @@ def reputacion_conductor(
         filtro["fecha_creacion"] = fechas
 
     return calcular_reputacion_conductor(filtro)
+
+
+@app.get("/reportes/rfc1")
+def datos_rfc1(desde: date, hasta: date, x_api_key: str = Header(default="")):
+    clave = os.environ["APEX_API_KEY"]
+    if not x_api_key or not compare_digest(x_api_key.encode(), clave.encode()):
+        raise HTTPException(403, "Solicitud no autorizada")
+
+    if desde > hasta or hasta == date.max:
+        raise HTTPException(422, "Revisa el período seleccionado")
+
+    zona = ZoneInfo("America/Bogota")
+    inicio = datetime.combine(desde, time.min, tzinfo=zona)
+    fin = datetime.combine(hasta + timedelta(days=1), time.min, tzinfo=zona)
+
+    pipeline = [
+        {"$match": {
+            "estado": {"$in": ["publicada", "destacada"]},
+            "fecha_creacion": {"$gte": inicio, "$lt": fin}
+        }},
+        {"$group": {
+            "_id": {"viaje": "$id_viaje", "conductor": "$id_conductor"},
+            "estrellas": {"$sum": "$calificacion"},
+            "resenias": {"$sum": 1}
+        }},
+        {"$project": {
+            "_id": 0,
+            "id_viaje": "$_id.viaje",
+            "id_conductor": "$_id.conductor",
+            "estrellas": 1,
+            "resenias": 1
+        }}
+    ]
+
+    return list(db["resenias"].aggregate(pipeline))
