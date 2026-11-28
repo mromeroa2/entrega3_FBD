@@ -27,6 +27,27 @@ class NuevaResenia(BaseModel):
     calificacion: int = Field(ge=1, le=5)
     comentario: str
 
+@app.get("/pasajeros/{id_pasajero}/resenias/{id_viaje}")
+def obtener_resenia(id_pasajero: int, id_viaje: int, x_api_key: str = Header(default="")):
+    clave = os.environ["APEX_API_KEY"]
+
+    if not x_api_key or not compare_digest(x_api_key.encode(), clave.encode()):
+        raise HTTPException(403, "Solicitud no autorizada")
+
+    resenia = db["resenias"].find_one(
+        {
+            "id_pasajero": id_pasajero,
+            "id_viaje": id_viaje,
+            "estado": {"$in": ["publicada", "destacada"]}
+        },
+        {"_id": 0, "calificacion": 1, "comentario": 1}
+    )
+
+    if resenia is None:
+        raise HTTPException(404, "La reseña no está disponible para editar")
+
+    return resenia
+
 @app.get("/conductores/{id_conductor}/resenias")
 def consultar_resenias(
     id_conductor: int,
