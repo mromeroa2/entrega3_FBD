@@ -119,4 +119,5 @@ def historial_pasajero(
 
     resenias = db["resenias"].find({"id_pasajero": id_pasajero}, campos)
     resenias = resenias.sort([("fecha_creacion", -1), ("_id", -1)])
-    return list(resenias.skip((pagina - 1) * 10).limit(10))
+    resultados = list(resenias.skip((pagina - 1) * 10).limit(11))
+    return {"resenias": resultados[:10], "hay_siguiente": len(resultados) > 10}
