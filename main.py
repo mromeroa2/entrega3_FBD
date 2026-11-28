@@ -354,7 +354,7 @@ def guardar_respuesta(
 
     resultado = db["resenias"].update_one(filtro, [{"$set": {"respuesta": respuesta}}])
 
-    @app.delete("/conductores/{id_conductor}/viajes/{id_viaje}/pasajeros/{id_pasajero}/resenia")
+@app.delete("/conductores/{id_conductor}/viajes/{id_viaje}/pasajeros/{id_pasajero}/resenia")
 def retirar_resenia(
     id_conductor: int,
     id_viaje: int,
