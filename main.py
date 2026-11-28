@@ -1,4 +1,4 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pymongo import MongoClient
 from datetime import datetime
@@ -9,7 +9,7 @@ app = FastAPI()
 app.add_middleware( 
     CORSMiddleware,
     allow_origins=["*"],
-    allow_methods=["*"],
+    allow_methods=["GET"],
     allow_headers=["*"]
 )
 
@@ -17,32 +17,37 @@ client = MongoClient(os.environ["MONGO_URI"])
 db = client["wheels_alpes"]
 
 
-@app.get("/")
-def inicio():
-    return {"estado": "API funcionando correctamente"}
+@app.get("/conductores/{id_conductor}/resenias")
+def consultar_resenias(
+    id_conductor: int,
+    orden: str = "fecha",
+    pagina: int = Query(default=1, ge=1)
+):
+    filtro = {
+        "id_conductor": id_conductor,
+        "estado": {"$in": ["publicada", "destacada"]}
+    }
 
-@app.get('/bares/{bar_id}/comentarios')
-def get_comentarios(bar_id: int):
-    comentarios = list(db["comentarios"].find({"bar_id": bar_id}, {"_id": 0}))
-    return comentarios
+    campos = {
+        "_id": 0,
+        "nombre_pasajero": 1,
+        "fecha_creacion": 1,
+        "calificacion": 1,
+        "comentario": 1,
+        "respuesta": 1
+    }
 
-@app.post('/bares/{bar_id}/comentarios')
-def post_comentario(bar_id: int, datos: dict):
-    datos['bar_id'] = bar_id
-    datos['fecha'] = datetime.now().isoformat()
-    db["comentarios"].insert_one(datos)
-    return {'mensaje': 'Comentario guardado'}
+    if orden == "fecha":
+        ordenamiento = [("fecha_creacion", -1), ("_id", -1)]
+    elif orden == "utilidad":
+        ordenamiento = [("utilidad", -1), ("fecha_creacion", -1), ("_id", -1)]
+    else:
+        raise HTTPException(400, "El orden debe ser fecha o utilidad")
 
-# Debe retornar todos los eventos del bar desde la colección 'eventos'
-@app.get('/bares/{bar_id}/eventos')
-def get_eventos(bar_id: int):
-    return list(db["eventos"].find({"bar_id": bar_id}, {"_id": 0}))
+    cantidad = 10
+    inicio_pagina = (pagina - 1) * cantidad
 
-# Debe insertar el evento en la colección 'eventos'
-# Recuerde agregar bar_id y fecha_creacion al documento antes de insertar
-@app.post('/bares/{bar_id}/eventos')
-def post_eventos(bar_id: int, datos: dict):
-    datos['bar_id'] = bar_id
-    datos['fecha_creacion'] = datetime.now().isoformat()
-    db["eventos"].insert_one(datos)
-    return {'mensaje': 'Evento guardado'}
+    resenias = db["resenias"].find(filtro, campos)
+    resenias = resenias.sort(ordenamiento).skip(inicio_pagina).limit(cantidad)
+
+    return list(resenias)
