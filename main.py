@@ -354,6 +354,34 @@ def guardar_respuesta(
 
     resultado = db["resenias"].update_one(filtro, [{"$set": {"respuesta": respuesta}}])
 
+    @app.delete("/conductores/{id_conductor}/viajes/{id_viaje}/pasajeros/{id_pasajero}/resenia")
+def retirar_resenia(
+    id_conductor: int,
+    id_viaje: int,
+    id_pasajero: int,
+    x_api_key: str = Header(default="")
+):
+    clave = os.environ["APEX_API_KEY"]
+    if not x_api_key or not compare_digest(x_api_key.encode(), clave.encode()):
+        raise HTTPException(403, "Solicitud no autorizada")
+
+    filtro = {
+        "id_conductor": id_conductor,
+        "id_viaje": id_viaje,
+        "id_pasajero": id_pasajero,
+        "estado": {"$in": ["publicada", "destacada"]}
+    }
+    cambios = {
+        "estado": "eliminada",
+        "eliminada_por": "conductor",
+        "fecha_eliminacion": datetime.now(timezone.utc)
+    }
+
+    resultado = db["resenias"].update_one(filtro, {"$set": cambios})
+    if resultado.matched_count == 0:
+        raise HTTPException(404, "La reseña no existe en tu perfil o ya fue retirada")
+
+    return {"mensaje": "Reseña retirada"}
     if resultado.matched_count == 0:
         raise HTTPException(404, "La reseña ya no está disponible para responder")
 
