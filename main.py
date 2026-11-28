@@ -180,3 +180,32 @@ def editar_resenia(
     resenias = resenias.sort([("fecha_creacion", -1), ("_id", -1)])
     resultados = list(resenias.skip((pagina - 1) * 10).limit(11))
     return {"resenias": resultados[:10], "hay_siguiente": len(resultados) > 10}
+
+@app.delete("/pasajeros/{id_pasajero}/resenias/{id_viaje}")
+def eliminar_resenia(
+    id_pasajero: int,
+    id_viaje: int,
+    x_api_key: str = Header(default="")
+):
+    clave = os.environ["APEX_API_KEY"]
+
+    if not x_api_key or not compare_digest(x_api_key.encode(), clave.encode()):
+        raise HTTPException(403, "Solicitud no autorizada")
+
+    filtro = {
+        "id_pasajero": id_pasajero,
+        "id_viaje": id_viaje,
+        "estado": {"$in": ["publicada", "destacada"]}
+    }
+    cambios = {
+        "estado": "eliminada",
+        "eliminada_por": "pasajero",
+        "fecha_eliminacion": datetime.now(timezone.utc)
+    }
+
+    resultado = db["resenias"].update_one(filtro, {"$set": cambios})
+
+    if resultado.matched_count == 0:
+        raise HTTPException(404, "La reseña no existe o ya fue eliminada")
+
+    return {"mensaje": "Reseña eliminada"}
