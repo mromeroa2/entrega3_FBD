@@ -469,3 +469,61 @@ def reputacion_pasajero(
         "resenias_con_respuesta": resumen.get("con_respuesta", 0),
         "promedio_recibido": recibido.get("promedio")
     }
+
+
+def calcular_reputacion_conductor(filtro):
+    vigentes = {"estado": {"$in": ["publicada", "destacada"]}}
+
+    pipeline = [
+        {"$match": filtro},
+        {"$facet": {
+            "resumen": [
+                {"$group": {
+                    "_id": None,
+                    "total": {"$sum": 1},
+                    "eliminadas": {
+                        "$sum": {"$cond": [{"$eq": ["$estado", "eliminada"]}, 1, 0]}
+                    },
+                    "respondidas": {
+                        "$sum": {"$cond": ["$respuesta.texto", 1, 0]}
+                    }
+                }}
+            ],
+            "promedio": [
+                {"$match": vigentes},
+                {"$group": {"_id": None, "valor": {"$avg": "$calificacion"}}}
+            ],
+            "evolucion": [
+                {"$match": vigentes},
+                {"$group": {
+                    "_id": {"$dateToString": {
+                        "format": "%Y-%m",
+                        "date": "$fecha_creacion",
+                        "timezone": "America/Bogota"
+                    }},
+                    "promedio": {"$avg": "$calificacion"},
+                    "total_resenias": {"$sum": 1}
+                }},
+                {"$sort": {"_id": 1}},
+                {"$project": {
+                    "_id": 0,
+                    "mes": "$_id",
+                    "promedio": {"$round": ["$promedio", 2]},
+                    "total_resenias": 1
+                }}
+            ]
+        }}
+    ]
+
+    datos = next(db["resenias"].aggregate(pipeline))
+    resumen = datos["resumen"][0] if datos["resumen"] else {}
+    total = resumen.get("total", 0)
+    respondidas = resumen.get("respondidas", 0)
+
+    return {
+        "total_recibidas": total,
+        "total_eliminadas": resumen.get("eliminadas", 0),
+        "porcentaje_respondidas": round(100 * respondidas / total, 2) if total else None,
+        "promedio_general": datos["promedio"][0]["valor"] if datos["promedio"] else None,
+        "evolucion": datos["evolucion"]
+    }
