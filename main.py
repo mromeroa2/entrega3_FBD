@@ -353,6 +353,11 @@ def guardar_respuesta(
     }
 
     resultado = db["resenias"].update_one(filtro, [{"$set": {"respuesta": respuesta}}])
+    if resultado.matched_count == 0:
+        raise HTTPException(404, "La reseña ya no está disponible para responder")
+
+    return {"mensaje": "Respuesta guardada"}
+
 
 @app.delete("/conductores/{id_conductor}/viajes/{id_viaje}/pasajeros/{id_pasajero}/resenia")
 def retirar_resenia(
@@ -382,7 +387,4 @@ def retirar_resenia(
         raise HTTPException(404, "La reseña no existe en tu perfil o ya fue retirada")
 
     return {"mensaje": "Reseña retirada"}
-    if resultado.matched_count == 0:
-        raise HTTPException(404, "La reseña ya no está disponible para responder")
 
-    return {"mensaje": "Respuesta guardada"}
