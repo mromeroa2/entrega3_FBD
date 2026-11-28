@@ -94,3 +94,29 @@ def publicar_resenia(datos: NuevaResenia, x_api_key: str = Header(default="")):
         raise HTTPException(409, "Ya publicaste una reseña para este viaje")
 
     return {"mensaje": "Reseña publicada"}
+
+@app.get("/pasajeros/{id_pasajero}/resenias")
+def historial_pasajero(
+    id_pasajero: int,
+    pagina: int = Query(default=1, ge=1),
+    x_api_key: str = Header(default="")
+):
+    clave = os.environ["APEX_API_KEY"]
+
+    if not x_api_key or not compare_digest(x_api_key.encode(), clave.encode()):
+        raise HTTPException(403, "Solicitud no autorizada")
+
+    campos = {
+        "_id": 0,
+        "id_viaje": 1,
+        "id_conductor": 1,
+        "fecha_creacion": 1,
+        "calificacion": 1,
+        "comentario": 1,
+        "estado": 1,
+        "respuesta": 1
+    }
+
+    resenias = db["resenias"].find({"id_pasajero": id_pasajero}, campos)
+    resenias = resenias.sort([("fecha_creacion", -1), ("_id", -1)])
+    return list(resenias.skip((pagina - 1) * 10).limit(10))
