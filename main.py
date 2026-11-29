@@ -138,6 +138,10 @@ def historial_pasajero(
         "estado": 1,
         "respuesta": 1
     }
+    resenias = db["resenias"].find({"id_pasajero": id_pasajero}, campos)
+    resenias = resenias.sort([("fecha_creacion", -1), ("_id", -1)])
+    resultados = list(resenias.skip((pagina - 1) * 10).limit(11))
+    return {"resenias": resultados[:10], "hay_siguiente": len(resultados) > 10}
 
 class EdicionResenia(BaseModel):
     calificacion: int = Field(ge=1, le=5)
@@ -177,10 +181,7 @@ def editar_resenia(
         raise HTTPException(404, "La reseña ya no está disponible para editar")
 
     return {"mensaje": "Reseña actualizada"}
-    resenias = db["resenias"].find({"id_pasajero": id_pasajero}, campos)
-    resenias = resenias.sort([("fecha_creacion", -1), ("_id", -1)])
-    resultados = list(resenias.skip((pagina - 1) * 10).limit(11))
-    return {"resenias": resultados[:10], "hay_siguiente": len(resultados) > 10}
+
 
 @app.delete("/pasajeros/{id_pasajero}/resenias/{id_viaje}")
 def eliminar_resenia(
