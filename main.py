@@ -73,7 +73,7 @@ def consultar_resenias(
     if orden == "fecha":
         ordenamiento = [("fecha_creacion", -1), ("_id", -1)]
     elif orden == "utilidad":
-        ordenamiento = [("utilidad", -1), ("fecha_creacion", -1), ("_id", -1)]
+        ordenamiento = [("calificacion", -1), ("fecha_creacion", -1), ("_id", -1)]
     else:
         raise HTTPException(400, "El orden debe ser fecha o utilidad")
 
