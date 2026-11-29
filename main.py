@@ -589,3 +589,32 @@ def datos_rfc1(desde: date, hasta: date, x_api_key: str = Header(default="")):
     ]
 
     return list(db["resenias"].aggregate(pipeline))
+
+
+@app.get("/reportes/rfc3")
+def datos_rfc3(x_api_key: str = Header(default="")):
+    clave = os.environ["APEX_API_KEY"]
+    if not x_api_key or not compare_digest(x_api_key.encode(), clave.encode()):
+        raise HTTPException(403, "Solicitud no autorizada")
+
+    vigente = {"$in": ["$estado", ["publicada", "destacada"]]}
+
+    pipeline = [
+        {"$group": {
+            "_id": "$id_conductor",
+            "total": {"$sum": 1},
+            "respondidas": {"$sum": {"$cond": ["$respuesta.texto", 1, 0]}},
+            "vigentes": {"$sum": {"$cond": [vigente, 1, 0]}},
+            "estrellas": {"$sum": {"$cond": [vigente, "$calificacion", 0]}}
+        }},
+        {"$project": {
+            "_id": 0,
+            "id_conductor": "$_id",
+            "total": 1,
+            "respondidas": 1,
+            "vigentes": 1,
+            "estrellas": 1
+        }}
+    ]
+
+    return list(db["resenias"].aggregate(pipeline))
